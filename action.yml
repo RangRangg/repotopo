@@ -1,0 +1,70 @@
+name: "repotopo Architecture Diff"
+description: "Parse AST locally and post a diff-aware Mermaid architecture summary on Pull Requests"
+
+inputs:
+  path:
+    description: "Repository path to scan"
+    required: false
+    default: "."
+  base:
+    description: "Base Git ref to diff against (defaults to origin/<base_ref>)"
+    required: false
+    default: ""
+  fail-on-cycles:
+    description: "Fail the workflow if circular dependencies are detected"
+    required: false
+    default: "false"
+  post-comment:
+    description: "Post or update a Pull Request comment using gh CLI"
+    required: false
+    default: "true"
+
+outputs:
+  markdown-path:
+    description: "Path to the generated PR comment Markdown file"
+    value: ${{ steps.diff.outputs.markdown_path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v5
+      with:
+        node-version: "22"
+
+    - name: Build repotopo
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        npm ci
+        npm run build
+
+    - name: Compute architecture diff
+      id: diff
+      shell: bash
+      env:
+        TARGET_PATH: ${{ inputs.path }}
+        INPUT_BASE: ${{ inputs.base }}
+        PR_BASE_REF: ${{ github.base_ref }}
+        FAIL_ON_CYCLES: ${{ inputs.fail-on-cycles }}
+      run: |
+        set -euo pipefail
+        BASE_REF="${INPUT_BASE:-origin/${PR_BASE_REF:-main}}"
+        OUT_FILE="${RUNNER_TEMP}/repotopo-pr-comment.md"
+        EXTRA=""
+        if [ "$FAIL_ON_CYCLES" = "true" ]; then
+          EXTRA="--fail-on-cycles"
+        fi
+        node "${{ github.action_path }}/dist/cli.js" diff "$TARGET_PATH" --base "$BASE_REF" --pr-comment --out "$OUT_FILE" $EXTRA
+        echo "markdown_path=$OUT_FILE" >> "$GITHUB_OUTPUT"
+
+    - name: Post Pull Request comment
+      if: ${{ inputs.post-comment == 'true' && github.event_name == 'pull_request' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        COMMENT_FILE: ${{ steps.diff.outputs.markdown_path }}
+      run: |
+        set -euo pipefail
+        gh pr comment "$PR_NUMBER" --body-file "$COMMENT_FILE" --edit-last || gh pr comment "$PR_NUMBER" --body-file "$COMMENT_FILE"

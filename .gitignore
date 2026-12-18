@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+*.mp4
+*.gif
+arch-graph.json
+.DS_Store
+Thumbs.db

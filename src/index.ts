@@ -1,0 +1,12 @@
+export * from "./types.js";
+export { buildGraphFromSources, fileNodeId, scanRepository } from "./graph/builder.js";
+export type { ScanOptions } from "./graph/builder.js";
+export { diffRepository, mergeDiffGraphs } from "./graph/diff.js";
+export type { DiffOptions } from "./graph/diff.js";
+export { findNodeByQuery, pickSpotlightOrigin, traceFromNode } from "./graph/trace.js";
+export { computeElkLayout, estimateNodeSize } from "./layout/elk.js";
+export { exportMermaid, formatPrCommentMarkdown } from "./export/mermaid.js";
+export { renderArchitectureSvg } from "./export/svg.js";
+export { exportStandaloneHtml } from "./export/html.js";
+export { hasFfmpeg, renderLaunchFilm } from "./export/film.js";
+export { openInBrowser, startStudioServer } from "./server.js";
