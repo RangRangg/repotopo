@@ -4,6 +4,10 @@
 
 Everything runs locally on your machine with zero C++ native compilation (`node-gyp` is never required) and zero external font or API calls.
 
+![repotopo animated architecture launch film mapping its own repository](assets/demo-launch.gif)
+
+*Rendered directly from this repository using `repotopo export . -f gif --theme light --duration 6 -o assets/demo-launch.gif` (21 files, 52 edges, automated trace spotlight on `cli.ts`).*
+
 ## Architecture
 
 ```mermaid
@@ -154,7 +158,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: RangRangg/repotopo@v0.1.0
+      - uses: RangRangg/repotopo@v0.1.1
         with:
           path: "."
           fail-on-cycles: "false"

@@ -15,7 +15,7 @@ import { computeElkLayout } from "./layout/elk.js";
 import { openInBrowser, startStudioServer } from "./server.js";
 import type { ArchGraph, LanguageId, TraceDirection } from "./types.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 
 function parseLangs(raw?: string): LanguageId[] | undefined {
   if (!raw) return undefined;

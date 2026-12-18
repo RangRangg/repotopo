@@ -9,7 +9,11 @@ import { renderArchitectureSvg, type SvgTheme } from "./svg.js";
 const require = createRequire(import.meta.url);
 
 let resvgReady: Promise<void> | null = null;
-let cachedFonts: string[] | null = null;
+let cachedFontConfig: {
+  buffers: Uint8Array[];
+  sansFamily: string;
+  monoFamily: string;
+} | null = null;
 
 export interface FilmOptions {
   outputPath: string;
@@ -50,29 +54,71 @@ async function ensureResvg(): Promise<void> {
   await resvgReady;
 }
 
-function discoverFontFiles(): string[] {
-  if (cachedFonts) return cachedFonts;
-  const candidates = [
-    // Windows system fonts
-    "C:\\Windows\\Fonts\\segoeui.ttf",
-    "C:\\Windows\\Fonts\\segoeuib.ttf",
-    "C:\\Windows\\Fonts\\consola.ttf",
-    "C:\\Windows\\Fonts\\consolab.ttf",
-    "C:\\Windows\\Fonts\\arial.ttf",
-    // macOS system fonts
-    "/System/Library/Fonts/Supplemental/Arial.ttf",
-    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-    "/System/Library/Fonts/Supplemental/Courier New.ttf",
-    // Linux common fonts
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
-    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-    "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+function loadFontBuffers(): {
+  buffers: Uint8Array[];
+  sansFamily: string;
+  monoFamily: string;
+} {
+  if (cachedFontConfig) return cachedFontConfig;
+
+  const fontSets: Array<{ sansFamily: string; monoFamily: string; paths: string[] }> = [
+    {
+      sansFamily: "Segoe UI",
+      monoFamily: "Consolas",
+      paths: [
+        "C:\\Windows\\Fonts\\segoeui.ttf",
+        "C:\\Windows\\Fonts\\segoeuib.ttf",
+        "C:\\Windows\\Fonts\\consola.ttf",
+        "C:\\Windows\\Fonts\\consolab.ttf",
+      ],
+    },
+    {
+      sansFamily: "Arial",
+      monoFamily: "Courier New",
+      paths: [
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        "/System/Library/Fonts/Supplemental/Courier New.ttf",
+        "/System/Library/Fonts/Supplemental/Courier New Bold.ttf",
+      ],
+    },
+    {
+      sansFamily: "DejaVu Sans",
+      monoFamily: "DejaVu Sans Mono",
+      paths: [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+      ],
+    },
+    {
+      sansFamily: "Liberation Sans",
+      monoFamily: "Liberation Mono",
+      paths: [
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf",
+      ],
+    },
   ];
-  cachedFonts = candidates.filter((p) => existsSync(p));
-  return cachedFonts;
+
+  // @resvg/resvg-wasm has no direct filesystem access, so read TTF bytes into memory buffers.
+  for (const set of fontSets) {
+    const found = set.paths.filter((p) => existsSync(p));
+    if (found.length > 0) {
+      cachedFontConfig = {
+        buffers: found.map((p) => new Uint8Array(readFileSync(p))),
+        sansFamily: set.sansFamily,
+        monoFamily: set.monoFamily,
+      };
+      return cachedFontConfig;
+    }
+  }
+
+  cachedFontConfig = { buffers: [], sansFamily: "sans-serif", monoFamily: "monospace" };
+  return cachedFontConfig;
 }
 
 export async function renderLaunchFilm(
@@ -95,7 +141,7 @@ export async function renderLaunchFilm(
   const durationSec = Math.max(3, Math.min(20, options.durationSec ?? 7));
   const totalFrames = Math.round(fps * durationSec);
   const theme = options.theme ?? "light";
-  const fontFiles = discoverFontFiles();
+  const fonts = loadFontBuffers();
 
   // Pick spotlight set: PR diff blast radius if available, otherwise top API/entry trace path.
   const spotlightNodes = new Set<string>();
@@ -210,13 +256,16 @@ export async function renderLaunchFilm(
     const resvg = new Resvg(svg, {
       fitTo: { mode: "width", value: width },
       font: {
-        fontFiles,
-        loadSystemFonts: fontFiles.length === 0,
-        defaultFontFamily: "Segoe UI",
+        fontBuffers: fonts.buffers,
+        defaultFontFamily: fonts.sansFamily,
+        sansSerifFamily: fonts.sansFamily,
+        monospaceFamily: fonts.monoFamily,
       },
     });
     const rendered = resvg.render();
     const rgba = Buffer.from(rendered.pixels);
+    rendered.free();
+    resvg.free();
 
     if (!ff.stdin.write(rgba)) {
       await new Promise<void>((resolve) => ff.stdin.once("drain", resolve));

@@ -1,6 +1,6 @@
 {
   "name": "repotopo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local-first AST code-to-interactive-architecture visualizer, PR diff mapper, and launch-film generator",
   "license": "MIT",
   "author": "RangRangg",

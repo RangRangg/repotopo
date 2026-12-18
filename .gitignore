@@ -3,6 +3,7 @@ dist/
 coverage/
 *.mp4
 *.gif
+!assets/*.gif
 arch-graph.json
 .DS_Store
 Thumbs.db
